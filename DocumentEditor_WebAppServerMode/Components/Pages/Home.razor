@@ -1,3 +1,139 @@
-﻿@page "/"
+@page "/"
+@using System.Text.Json
+@using Syncfusion.Blazor.SfPdfViewer
 
-<SfDocumentEditorContainer EnableToolbar=true></SfDocumentEditorContainer>
+<PageTitle>Document Workspace</PageTitle>
+
+<h3>Document Workspace</h3>
+
+<div class="mb-3">
+    <InputFile OnChange="OnFileSelected" class="form-control"
+               accept=".pdf,.docx,.doc,.rtf,.txt,.sfdt" />
+</div>
+
+@if (!string.IsNullOrEmpty(error))
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+
+@if (fileName != null)
+{
+    <div class="mb-3">
+        <div><strong>File Name :</strong> @fileName</div>
+        <div><strong>File Type :</strong> @fileTypeLabel</div>
+    </div>
+}
+
+<div style="height:80vh">
+    @if (mode == ViewMode.Pdf)
+    {
+        <SfPdfViewer2 @key="loadId" DocumentPath="@pdfData" Height="100%" Width="100%" />
+    }
+    else if (mode == ViewMode.Word)
+    {
+        <SfDocumentEditorContainer @ref="container" EnableToolbar="true" Created="OnEditorCreated" Height="100%" />
+    }
+    else
+    {
+        <p class="text-muted">Choose a PDF, DOCX, DOC, RTF, TXT or SFDT file to begin.</p>
+    }
+</div>
+
+@code {
+    private const long MaxFileSize = 50 * 1024 * 1024;
+
+    private enum ViewMode { None, Pdf, Word }
+
+    private ViewMode mode = ViewMode.None;
+    private SfDocumentEditorContainer? container;
+    private string? fileName;
+    private string? fileTypeLabel;
+    private string? pdfData;
+    private string? pendingSfdt;
+    private string? error;
+    private int loadId;
+
+    private async Task OnFileSelected(InputFileChangeEventArgs e)
+    {
+        error = null;
+        var file = e.File;
+        var ext = Path.GetExtension(file.Name).ToLowerInvariant();
+
+        try
+        {
+            using var ms = new MemoryStream();
+            await using (var input = file.OpenReadStream(MaxFileSize))
+            {
+                await input.CopyToAsync(ms);
+            }
+            ms.Position = 0;
+
+            if (ext == ".pdf")
+            {
+                pdfData = "data:application/pdf;base64," + Convert.ToBase64String(ms.ToArray());
+                pendingSfdt = null;
+                mode = ViewMode.Pdf;
+                fileTypeLabel = "PDF";
+            }
+            else
+            {
+                string sfdt;
+                if (ext == ".sfdt")
+                {
+                    sfdt = new StreamReader(ms).ReadToEnd();
+                }
+                else
+                {
+                    var format = ext switch
+                    {
+                        ".docx" => ImportFormatType.Docx,
+                        ".doc" => ImportFormatType.Doc,
+                        ".rtf" => ImportFormatType.Rtf,
+                        ".txt" => ImportFormatType.Txt,
+                        _ => throw new NotSupportedException($"Unsupported file type '{ext}'.")
+                    };
+                    var document = WordDocument.Load(ms, format);
+                    sfdt = JsonSerializer.Serialize(document);
+                    document.Dispose();
+                }
+
+                fileTypeLabel = ext switch
+                {
+                    ".docx" => "Word Document",
+                    ".doc" => "Word 97-2003 Document",
+                    ".rtf" => "Rich Text Format",
+                    ".txt" => "Plain Text",
+                    _ => "Syncfusion Document (SFDT)"
+                };
+
+                pdfData = null;
+                if (mode == ViewMode.Word && container?.DocumentEditor != null)
+                {
+                    await container.DocumentEditor.OpenAsync(sfdt);
+                }
+                else
+                {
+                    pendingSfdt = sfdt;
+                    mode = ViewMode.Word;
+                }
+            }
+
+            fileName = file.Name;
+            loadId++;
+        }
+        catch (Exception ex)
+        {
+            error = $"Could not open '{file.Name}': {ex.Message}";
+        }
+    }
+
+    private async Task OnEditorCreated()
+    {
+        if (pendingSfdt != null && container?.DocumentEditor != null)
+        {
+            var sfdt = pendingSfdt;
+            pendingSfdt = null;
+            await container.DocumentEditor.OpenAsync(sfdt);
+        }
+    }
+}
