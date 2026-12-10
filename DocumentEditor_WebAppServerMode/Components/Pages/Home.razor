@@ -24,14 +24,14 @@
     </div>
 }
 
-<div style="width:100%; height:80vh; overflow:hidden">
+<div style="width:100%; height:@ViewerHeight; overflow:hidden">
     @if (mode == ViewMode.Pdf)
     {
-        <SfPdfViewer2 @key="loadId" DocumentPath="@pdfData" Height="100%" Width="100%" />
+        <SfPdfViewer2 @key="loadId" DocumentPath="@pdfData" Height="@ViewerHeight" Width="100%" />
     }
     else if (mode == ViewMode.Word)
     {
-        <SfDocumentEditorContainer @ref="container" EnableToolbar="true" Height="100%" Width="100%">
+        <SfDocumentEditorContainer @ref="container" EnableToolbar="true" Height="@ViewerHeight" Width="100%">
             <DocumentEditorContainerEvents Created="OnEditorCreated"></DocumentEditorContainerEvents>
         </SfDocumentEditorContainer>
     }
@@ -42,6 +42,7 @@
 </div>
 
 @code {
+    private const string ViewerHeight = "650px";
     private const long MaxFileSize = 50 * 1024 * 1024;
 
     private enum ViewMode { None, Pdf, Word }
