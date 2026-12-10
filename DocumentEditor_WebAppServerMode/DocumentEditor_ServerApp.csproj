@@ -8,9 +8,9 @@
   </PropertyGroup>
 
 	<ItemGroup>
-	<PackageReference Include="Syncfusion.Blazor.Themes" Version="32.1.19" />
-    <PackageReference Include="Syncfusion.Blazor.SfPdfViewer" Version="32.1.19" />
-    <PackageReference Include="Syncfusion.Blazor.WordProcessor" Version="32.1.19" />
+	<PackageReference Include="Syncfusion.Blazor.Themes" Version="35.2.17" />
+    <PackageReference Include="Syncfusion.Blazor.SfPdfViewer" Version="35.2.17" />
+    <PackageReference Include="Syncfusion.Blazor.WordProcessor" Version="35.2.17" />
 	</ItemGroup>
 	
   
