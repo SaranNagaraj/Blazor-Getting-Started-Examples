@@ -24,14 +24,14 @@
     </div>
 }
 
-<div style="height:80vh">
+<div style="width:100%; height:80vh; overflow:hidden">
     @if (mode == ViewMode.Pdf)
     {
         <SfPdfViewer2 @key="loadId" DocumentPath="@pdfData" Height="100%" Width="100%" />
     }
     else if (mode == ViewMode.Word)
     {
-        <SfDocumentEditorContainer @ref="container" EnableToolbar="true" Height="100%">
+        <SfDocumentEditorContainer @ref="container" EnableToolbar="true" Height="100%" Width="100%">
             <DocumentEditorContainerEvents Created="OnEditorCreated"></DocumentEditorContainerEvents>
         </SfDocumentEditorContainer>
     }
