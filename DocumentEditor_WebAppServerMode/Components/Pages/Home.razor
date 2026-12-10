@@ -1,14 +1,14 @@
 @page "/"
 @using System.Text.Json
-@using Syncfusion.Blazor.SfPdfViewer
 
 <PageTitle>Document Workspace</PageTitle>
 
 <h3>Document Workspace</h3>
 
-<div class="mb-3">
+<div class="d-flex gap-2 mb-3">
     <InputFile OnChange="OnFileSelected" class="form-control"
                accept=".pdf,.docx,.doc,.rtf,.txt,.sfdt" />
+    <button type="button" class="btn btn-primary" disabled="@(selectedBytes == null)" @onclick="OpenDocument">Open</button>
 </div>
 
 @if (!string.IsNullOrEmpty(error))
@@ -31,11 +31,13 @@
     }
     else if (mode == ViewMode.Word)
     {
-        <SfDocumentEditorContainer @ref="container" EnableToolbar="true" Created="OnEditorCreated" Height="100%" />
+        <SfDocumentEditorContainer @ref="container" EnableToolbar="true" Height="100%">
+            <DocumentEditorContainerEvents Created="OnEditorCreated"></DocumentEditorContainerEvents>
+        </SfDocumentEditorContainer>
     }
     else
     {
-        <p class="text-muted">Choose a PDF, DOCX, DOC, RTF, TXT or SFDT file to begin.</p>
+        <p class="text-muted">Choose a PDF, DOCX, DOC, RTF, TXT or SFDT file, then click Open.</p>
     }
 </div>
 
@@ -46,6 +48,8 @@
 
     private ViewMode mode = ViewMode.None;
     private SfDocumentEditorContainer? container;
+    private byte[]? selectedBytes;
+    private string? selectedName;
     private string? fileName;
     private string? fileTypeLabel;
     private string? pdfData;
@@ -56,21 +60,34 @@
     private async Task OnFileSelected(InputFileChangeEventArgs e)
     {
         error = null;
-        var file = e.File;
-        var ext = Path.GetExtension(file.Name).ToLowerInvariant();
-
+        selectedBytes = null;
         try
         {
             using var ms = new MemoryStream();
-            await using (var input = file.OpenReadStream(MaxFileSize))
+            await using (var input = e.File.OpenReadStream(MaxFileSize))
             {
                 await input.CopyToAsync(ms);
             }
-            ms.Position = 0;
+            selectedBytes = ms.ToArray();
+            selectedName = e.File.Name;
+        }
+        catch (Exception ex)
+        {
+            error = $"Could not read '{e.File.Name}': {ex.Message}";
+        }
+    }
 
+    private async Task OpenDocument()
+    {
+        if (selectedBytes == null || selectedName == null) return;
+        error = null;
+        var ext = Path.GetExtension(selectedName).ToLowerInvariant();
+
+        try
+        {
             if (ext == ".pdf")
             {
-                pdfData = "data:application/pdf;base64," + Convert.ToBase64String(ms.ToArray());
+                pdfData = "data:application/pdf;base64," + Convert.ToBase64String(selectedBytes);
                 pendingSfdt = null;
                 mode = ViewMode.Pdf;
                 fileTypeLabel = "PDF";
@@ -80,7 +97,7 @@
                 string sfdt;
                 if (ext == ".sfdt")
                 {
-                    sfdt = new StreamReader(ms).ReadToEnd();
+                    sfdt = System.Text.Encoding.UTF8.GetString(selectedBytes);
                 }
                 else
                 {
@@ -92,6 +109,7 @@
                         ".txt" => ImportFormatType.Txt,
                         _ => throw new NotSupportedException($"Unsupported file type '{ext}'.")
                     };
+                    using var ms = new MemoryStream(selectedBytes);
                     var document = WordDocument.Load(ms, format);
                     sfdt = JsonSerializer.Serialize(document);
                     document.Dispose();
@@ -118,12 +136,12 @@
                 }
             }
 
-            fileName = file.Name;
+            fileName = selectedName;
             loadId++;
         }
         catch (Exception ex)
         {
-            error = $"Could not open '{file.Name}': {ex.Message}";
+            error = $"Could not open '{selectedName}': {ex.Message}";
         }
     }
 
